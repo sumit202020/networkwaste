@@ -1,1 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extreme Network Waster</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #050505;
+            color: #ff0055;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+        .dashboard {
+            background-color: #111;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 0 40px rgba(255, 0, 85, 0.3);
+            text-align: center;
+            width: 90%;
+            max-width: 550px;
+            border: 1px solid #ff0055;
+        }
+        h1 { color: #fff; font-size: 1.8em; margin-bottom: 20px; }
+        .stat { font-size: 2.8em; margin: 15px 0; font-weight: bold; text-shadow: 0 0 10px rgba(255,0,85,0.5); }
+        .label { font-size: 0.35em; color: #aaa; display: block; margin-top: 5px; text-transform: uppercase; letter-spacing: 2px; }
+        .controls { margin-top: 30px; display: flex; gap: 15px; justify-content: center; }
+        button {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.2s;
+            text-transform: uppercase;
+        }
+        #startBtn { background-color: #ff0055; color: #fff; }
+        #startBtn:hover { background-color: #cc0044; box-shadow: 0 0 20px #ff0055; transform: scale(1.05); }
+        #stopBtn { background-color: #333; color: #fff; }
+        #stopBtn:hover { background-color: #555; }
+        button:disabled { background-color: #222; color: #555; cursor: not-allowed; transform: none; box-shadow: none; }
+        #status { margin-top: 25px; font-size: 0.9em; color: #00ffcc; }
+    </style>
+</head>
+<body>
 
+    <div class="dashboard">
+        <h1>🚀 EXTREME SPEED WASTER</h1>
+        
+        <div class="stat">
+            <span id="speedValue">0.00</span>
+            <span class="label">Current Speed (MB/s)</span>
+        </div>
+
+        <div class="stat">
+            <span id="totalMbValue">0.00</span>
+            <span class="label">Total Wasted (MB)</span>
+        </div>
+
+        <div class="controls">
+            <button id="startBtn">MAX SPEED START</button>
+            <button id="stopBtn" disabled>STOP</button>
+        </div>
+
+        <div id="status">Ready. Warning: This will consume massive bandwidth.</div>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const speedValue = document.getElementById('speedValue');
+        const totalMbValue = document.getElementById('totalMbValue');
+        const statusText = document.getElementById('status');
+
+        let isWasting = false;
+        let totalBytes = 0;
+        let lastBytes = 0;
+        let speedInterval;
+
+        // MULTIPLE SERVERS: Browser ki 6 connection limit todne ke liye alag-alag host use kiye hain
+        const TARGET_URLS = [
+            "https://cachefly.cachefly.net/100mb.test",
+            "https://speed.hetzner.de/100MB.bin", 
+            "https://proof.ovh.net/files/100Mb.dat"
+        ];
+
+        // Har server par 4 connections lagayenge = Total 12 parallel high-speed streams
+        const CONNECTIONS_PER_URL = 4; 
+
+        async function startAggressiveStream(baseUrl, threadId) {
+            while (isWasting) {
+                try {
+                    // Har request ko unique banane ke liye random string
+                    const url = `${baseUrl}?bypass=${Math.random().toString(36).substring(7)}`;
+                    
+                    const response = await fetch(url, { 
+                        cache: 'no-store',
+                        mode: 'cors' // Cross-origin allow karne ki koshish
+                    });
+                    
+                    if (!response.ok) throw new Error("Connection failed");
+                    
+                    const reader = response.body.getReader();
+                    
+                    while (isWasting) {
+                        const { done, value } = await reader.read();
+                        if (done) break; 
+                        
+                        // Sirf length count karo, data turant garbage collector saaf kar dega
+                        totalBytes += value.length;
+                    }
+                } catch (error) {
+                    // Agar koi ek server block kare toh thoda ruko aur wapas try karo
+                    await new Promise(r => setTimeout(r, 500));
+                }
+            }
+        }
+
+        function updateLiveMeter() {
+            const bytesThisSec = totalBytes - lastBytes;
+            lastBytes = totalBytes;
+
+            const speedMBps = bytesThisSec / (1024 * 1024);
+            const totalMB = totalBytes / (1024 * 1024);
+
+            speedValue.innerText = speedMBps.toFixed(2);
+            totalMbValue.innerText = totalMB.toFixed(2);
+        }
+
+        startBtn.addEventListener('click', () => {
+            isWasting = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            
+            const totalStreams = TARGET_URLS.length * CONNECTIONS_PER_URL;
+            statusText.innerText = `🔥 Running ${totalStreams} parallel hyper-streams from multiple servers...`;
+            statusText.style.color = "#ff0055";
+
+            lastBytes = totalBytes;
+            speedInterval = setInterval(updateLiveMeter, 1000);
+
+            // Sabhi servers par ek sath hamla (parallel requests)
+            let threadCounter = 1;
+            TARGET_URLS.forEach(url => {
+                for (let i = 0; i < CONNECTIONS_PER_URL; i++) {
+                    startAggressiveStream(url, threadCounter++);
+                }
+            });
+        });
+
+        stopBtn.addEventListener('click', () => {
+            isWasting = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            statusText.innerText = "Stopped. Network is safe now.";
+            statusText.style.color = "#00ffcc";
+            
+            clearInterval(speedInterval);
+            updateLiveMeter(); 
+            speedValue.innerText = "0.00"; 
+        });
+    </script>
+</body>
+</html>
